@@ -558,21 +558,25 @@ const TOWN_COORDS = {
 // already used in the recruiting sheet's "DL/AS" column.
 // Stores left without a district leader after Andrea and Barb Schoell departed.
 // Recruits near these stores currently fall back to the next-closest DL by distance.
+// Laura Kenney left the company (Dec 2026). Her salons and open recruits go to Patti Smith for now.
+const FORMER_DLS = {LK:"Laura Kenney"};
+const REASSIGNED_DLS = {LK:"PS"};
 const UNCOVERED_STORES = [
   "Eagle (Chester Springs, PA)", "Exton (Exton, PA)", "Havertown (Havertown, PA)", "Villanova (Villanova, PA)",
   "Drexel (Philadelphia, PA)", "Morrell (Philadelphia, PA)", "Nabisco (Philadelphia, PA)", "Roxborough (Philadelphia, PA)",
 ];
 
 const DL_STORES = [
+  // Patti Smith is covering Laura Kenney's former salons for now.
+  {code:"PS", dl:"Patti Smith", email:"pattismith0088@gmail.com", store:"Sinking Spring", city:"Sinking Spring, PA", lat:40.3196, lon:-76.0018},
+  {code:"PS", dl:"Patti Smith", store:"West Lawn", city:"West Lawn, PA", lat:40.3226, lon:-75.9738},
+  {code:"PS", dl:"Patti Smith", store:"Enola", city:"Enola, PA", lat:40.2854, lon:-76.9599},
+  {code:"PS", dl:"Patti Smith", store:"Ephrata", city:"Ephrata, PA", lat:40.1795, lon:-76.1785},
+  {code:"PS", dl:"Patti Smith", store:"Harrisburg", city:"Harrisburg, PA", lat:40.2436, lon:-76.7969},
   {code:"LIA", dl:"Lia Koutsikos", email:"liakou28@gmail.com", phone:"484-353-2542", store:"Shillington", city:"Reading, PA", lat:40.3054, lon:-75.9427},
   {code:"LIA", dl:"Lia Koutsikos", store:"Wyomissing", city:"Wyomissing, PA", lat:40.3312, lon:-75.9660},
   {code:"LIA", dl:"Lia Koutsikos", store:"Broadcasting Sq", city:"Wyomissing, PA", lat:40.3312, lon:-75.9660},
   {code:"LIA", dl:"Lia Koutsikos", store:"Bethlehem", city:"Bethlehem, PA", lat:40.6259, lon:-75.3705},
-  {code:"LK", dl:"Laura Kenney", email:"lkenney766@gmail.com", phone:"717-215-1464", store:"Sinking Spring", city:"Sinking Spring, PA", lat:40.3196, lon:-76.0018},
-  {code:"LK", dl:"Laura Kenney", store:"West Lawn", city:"West Lawn, PA", lat:40.3226, lon:-75.9738},
-  {code:"LK", dl:"Laura Kenney", store:"Enola", city:"Enola, PA", lat:40.2854, lon:-76.9599},
-  {code:"LK", dl:"Laura Kenney", store:"Ephrata", city:"Ephrata, PA", lat:40.1795, lon:-76.1785},
-  {code:"LK", dl:"Laura Kenney", store:"Harrisburg", city:"Harrisburg, PA", lat:40.2436, lon:-76.7969},
   {code:"NK", dl:"Nicole Klink", email:"Nicolek1890@gmail.com", phone:"484-943-2700", store:"Douglassville", city:"Douglassville, PA", lat:40.2727, lon:-75.6863},
   {code:"NK", dl:"Nicole Klink", store:"Exeter", city:"Reading, PA", lat:40.3212, lon:-75.8686},
   {code:"NK", dl:"Nicole Klink", store:"Phoenixville", city:"Phoenixville, PA", lat:40.1301, lon:-75.5152},
@@ -1186,9 +1190,12 @@ function computeAll(){
     const ov = OVERRIDES[r.id] || {};
     const gi = gradInfo(r, ov);
     const rec = recommendedDL(r);
-    const assigned = ov.dlOverride || (r.prior ? r.prior.dl : null) || rec.code;
+    const keepFormer = !!(FORMER_DLS[ov.dlOverride] && ov.status==="Hired"); // a departed DL keeps credit only for hires already made
+    const ovCode = keepFormer ? ov.dlOverride : (REASSIGNED_DLS[ov.dlOverride] || ov.dlOverride);
+    const ovOk = ovCode && (DL_STORES.some(s=>s.code===ovCode) || keepFormer);
+    const assigned = (ovOk ? ovCode : null) || (r.prior ? r.prior.dl : null) || rec.code;
     const assignedStore = DL_STORES.find(s=>s.code===assigned) || rec;
-    return {r, ov, gi, rec, assignedName: assignedStore.dl || assigned, assignedCode: assigned, stale: isStale(ov)};
+    return {r, ov, gi, rec, assignedName: DL_STORES.some(s=>s.code===assigned) ? assignedStore.dl : (FORMER_DLS[assigned] ? FORMER_DLS[assigned]+" (former)" : (assignedStore.dl || assigned)), assignedCode: assigned, stale: isStale(ov)};
   });
   const dupGroups = computeDuplicateGroups(all);
   const dupIds = new Set(dupGroups.flat());
@@ -2412,7 +2419,7 @@ function buildTourSteps(){
   ];
   if(live) steps.push({target:()=>document.getElementById("syncStatus"), title:"Always up to date",
     text:"<p>The site refreshes itself every few minutes, so new signups appear on their own. Press <b>Refresh</b> any time to pull the latest right now.</p>"});
-  steps.push({title:"Emails you'll get", text:"<ul><li><b>Touchpoint reminders</b> on the exact day a 30/90/180-day check-in is due for one of your recruits.</li><li><b>Visit invite</b> on the 1st of every month.</li></ul><p>Lauren, Patti and Karen are copied on every email, so reply-all if you need help.</p>"});
+  steps.push({title:"Emails you'll get", text:"<ul><li><b>Touchpoint reminders</b> on the exact day a 30/90/180-day check-in is due for one of your recruits.</li><li><b>Visit invite</b> on the 1st of every month.</li><li><b>Visit reminder</b> the day before any visit you're hosting or tagging along on.</li></ul><p>Lauren, Patti and Karen are copied on every email, so reply-all if you need help.</p>"});
   steps.push({view:"attention", title:"You're all set", text:"<p>Start with <b>Needs attention</b>, reach out, and tick the boxes as you go. Thanks for helping us find our next stylists!</p>"});
   return steps;
 }
